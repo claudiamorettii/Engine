@@ -86,7 +86,13 @@ void ImGuiPass::startFrame()
     ImGui::NewFrame();
 
     // imgui commands
-    //ImGui::ShowDemoWindow();
+    
+    ImGui::ShowDemoWindow();
+
+    ImGui::BeginMenuBar();
+    ImGui::Text("Hello, world");
+
+
 }
 
 void ImGuiPass::record(ID3D12GraphicsCommandList* commandList)
