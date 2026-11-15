@@ -13,6 +13,7 @@ class D3D12Module :	public Module
 public:
 
     bool init() override;
+    D3D12Module(HWND hWnd) : hWnd(hWnd) {};
 
 private:
 
@@ -28,5 +29,7 @@ private:
 
     ComPtr<IDXGISwapChain4> swapChain;
     UINT frameIndex = 0;
+
+    HWND hWnd = nullptr;
 
 };

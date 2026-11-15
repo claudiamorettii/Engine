@@ -87,10 +87,10 @@ void ImGuiPass::startFrame()
 
     // imgui commands
     
-    ImGui::ShowDemoWindow();
+    //ImGui::ShowDemoWindow();
 
-    ImGui::BeginMenuBar();
-    ImGui::Text("Hello, world");
+    //ImGui::BeginMenuBar();
+    //ImGui::Text("Hello, world");
 
 
 }
