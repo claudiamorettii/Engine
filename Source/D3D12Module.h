@@ -19,7 +19,7 @@ private:
 
     static const UINT FrameCount = 2;
 
-    ComPtr<IDXGIFactory6> factory;
+    ComPtr<IDXGIFactory7> factory;
     ComPtr<IDXGIAdapter4> adapter;
     ComPtr<ID3D12Device5> device;
 
