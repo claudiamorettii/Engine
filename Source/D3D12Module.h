@@ -13,12 +13,13 @@ class D3D12Module :	public Module
 public:
 
     bool init() override;
+    D3D12Module(HWND hWnd) : hWnd(hWnd) {};
 
 private:
 
     static const UINT FrameCount = 2;
 
-    ComPtr<IDXGIFactory6> factory;
+    ComPtr<IDXGIFactory7> factory;
     ComPtr<IDXGIAdapter4> adapter;
     ComPtr<ID3D12Device5> device;
 
@@ -28,5 +29,7 @@ private:
 
     ComPtr<IDXGISwapChain4> swapChain;
     UINT frameIndex = 0;
+
+    HWND hWnd = nullptr;
 
 };
