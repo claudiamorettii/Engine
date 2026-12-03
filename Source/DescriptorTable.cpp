@@ -1,0 +1,200 @@
+#include "Globals.h"
+#include "DescriptorTable.h"
+
+#include "Application.h"
+#include "DescriptorCache.h"
+#include "D3D12Module.h"
+
+DescriptorTable& DescriptorTable::operator=(const DescriptorTable& other)
+{
+    if (this != &other)
+    {
+        release();
+        handle = other.handle;
+        refCount = other.refCount;
+        addRef();
+    }
+
+    return *this;
+}
+
+DescriptorTable& DescriptorTable::operator=(DescriptorTable&& other)
+{
+    if (this != &other)
+    {
+        release();
+        handle = other.handle;
+        refCount = other.refCount;
+        other.handle = 0;
+        other.refCount = nullptr;
+    }
+
+    return *this;
+}
+
+DescriptorTable::operator bool() const
+{
+    return app->getDescriptors()->isValid(handle);
+}
+
+void DescriptorTable::release()
+{
+    if (refCount && --(*refCount) == 0)
+    {
+        app->getDescriptors()->deferRelease(handle);
+
+        handle = 0;
+        refCount = nullptr;
+    }
+}
+
+void DescriptorTable::createCBV(ID3D12Resource* resource, UINT8 slot)
+{
+    _ASSERTE(slot < DescriptorCache::DESCRIPTORS_PER_TABLE);
+
+    D3D12_CONSTANT_BUFFER_VIEW_DESC viewDesc = {};
+    if (resource)
+    {
+        D3D12_RESOURCE_DESC desc = resource->GetDesc();
+        assert(desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER);
+
+        viewDesc.BufferLocation = resource->GetGPUVirtualAddress();
+        viewDesc.SizeInBytes = UINT(desc.Width);
+    }
+
+    DescriptorCache* descriptors = app->getDescriptors();
+    _ASSERTE(descriptors->isValid(handle));
+
+    app->getD3D12()->getDevice()->CreateConstantBufferView(&viewDesc, descriptors->getCPUHandle(handle, slot));
+}
+
+void DescriptorTable::createTextureSRV(ID3D12Resource* resource, UINT8 slot)
+{
+    _ASSERTE(slot < DescriptorCache::DESCRIPTORS_PER_TABLE);
+
+    if (resource)
+    {
+        DescriptorCache* descriptors = app->getDescriptors();
+        _ASSERTE(descriptors->isValid(handle));
+
+        app->getD3D12()->getDevice()->CreateShaderResourceView(resource, nullptr, descriptors->getCPUHandle(handle, slot));
+    }
+}
+
+void DescriptorTable::createTextureUAV(ID3D12Resource* resource, UINT8 slot)
+{
+    _ASSERTE(slot < DescriptorCache::DESCRIPTORS_PER_TABLE);
+
+    if (resource)
+    {
+        DescriptorCache* descriptors = app->getDescriptors();
+        _ASSERTE(descriptors->isValid(handle));
+
+        app->getD3D12()->getDevice()->CreateUnorderedAccessView(resource, nullptr, nullptr, descriptors->getCPUHandle(handle, slot));
+    }
+}
+
+void DescriptorTable::createTexture2DSRV(ID3D12Resource* resource, DXGI_FORMAT format, UINT8 slot)
+{
+    _ASSERTE(slot < DescriptorCache::DESCRIPTORS_PER_TABLE);
+
+    if (resource)
+    {
+        DescriptorCache* descriptors = app->getDescriptors();
+        _ASSERTE(descriptors->isValid(handle));
+
+        D3D12_RESOURCE_DESC desc = resource->GetDesc();
+
+        D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc = {};
+        viewDesc.Format = format;
+        viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        viewDesc.Texture2D.MostDetailedMip = 0;
+        viewDesc.Texture2D.MipLevels = desc.MipLevels;
+        viewDesc.Texture2D.PlaneSlice = 0;
+        viewDesc.Texture2D.ResourceMinLODClamp = 0.0f;
+
+        app->getD3D12()->getDevice()->CreateShaderResourceView(resource, &viewDesc, descriptors->getCPUHandle(handle, slot));
+    }
+}
+
+void DescriptorTable::createTexture2DSRV(ID3D12Resource* resource, UINT arraySlice, UINT mipSlice, UINT8 slot)
+{
+    if (resource)
+    {
+        DescriptorCache* descriptors = app->getDescriptors();
+        _ASSERTE(descriptors->isValid(handle));
+
+        D3D12_RESOURCE_DESC desc = resource->GetDesc();
+
+        D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc = {};
+        viewDesc.Format = desc.Format;
+        viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+        viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        viewDesc.Texture2DArray.MostDetailedMip = mipSlice;
+        viewDesc.Texture2DArray.MipLevels = 1;
+        viewDesc.Texture2DArray.FirstArraySlice = arraySlice;
+        viewDesc.Texture2DArray.ArraySize = 1;
+        viewDesc.Texture2DArray.PlaneSlice = 0;
+        viewDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
+
+        app->getD3D12()->getDevice()->CreateShaderResourceView(resource, &viewDesc, descriptors->getCPUHandle(handle, slot));
+    }
+}
+
+void DescriptorTable::createCubeTextureSRV(ID3D12Resource* resource, UINT8 slot)
+{
+    _ASSERTE(slot < DescriptorCache::DESCRIPTORS_PER_TABLE);
+
+    if (resource)
+    {
+        DescriptorCache* descriptors = app->getDescriptors();
+        _ASSERTE(descriptors->isValid(handle));
+
+        D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+        srvDesc.Format = resource->GetDesc().Format;
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+        srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        srvDesc.TextureCube.MostDetailedMip = 0;
+        srvDesc.TextureCube.MipLevels = -1;
+        srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
+
+        app->getD3D12()->getDevice()->CreateShaderResourceView(resource, &srvDesc, descriptors->getCPUHandle(handle, slot));
+    }
+}
+
+void DescriptorTable::createNullTexture2DSRV(UINT8 slot)
+{
+    _ASSERTE(slot < DescriptorCache::DESCRIPTORS_PER_TABLE);
+
+    if (handle != 0)
+    {
+        DescriptorCache* descriptors = app->getDescriptors();
+        _ASSERTE(descriptors->isValid(handle));
+
+        D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+        srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        srvDesc.Texture2D.MostDetailedMip = 0;
+        srvDesc.Texture2D.MipLevels = 1;
+        srvDesc.Texture2D.ResourceMinLODClamp = 0.0f;
+
+        app->getD3D12()->getDevice()->CreateShaderResourceView(nullptr, &srvDesc, descriptors->getCPUHandle(handle, slot));
+    }
+}
+
+void DescriptorTable::addRef()
+{
+    if (refCount) ++(*refCount);
+}
+
+D3D12_GPU_DESCRIPTOR_HANDLE DescriptorTable::getGPUHandle(UINT8 slot) const
+{
+    return app->getDescriptors()->getGPUHandle(handle, slot);
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE DescriptorTable::getCPUHandle(UINT8 slot) const
+{
+    return app->getDescriptors()->getCPUHandle(handle, slot);
+}
