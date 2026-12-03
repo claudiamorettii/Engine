@@ -7,6 +7,11 @@
 #include <chrono>
 
 class Module;
+class D3D12Module;
+class GpuResources;
+class CameraRig;
+class DescriptorCache;
+class SamplerLibrary;
 
 class Application
 {
@@ -27,11 +32,23 @@ public:
     bool                        isPaused() const { return paused; }
     bool                        setPaused(bool p) { paused = p; return paused; }
 
+    D3D12Module*                getD3D12() { return d3d12; }
+    GpuResources*               getResources() { return resources; }
+    CameraRig*                  getCamera() { return camera; }
+    DescriptorCache*            getDescriptors() { return descriptors; }
+    SamplerLibrary*             getSamplers() { return samplers; }
+
 private:
     enum { MAX_FPS_TICKS = 30 };
     typedef std::array<uint64_t, MAX_FPS_TICKS> TickList;
 
     std::vector<Module*> modules;
+
+    D3D12Module* d3d12 = nullptr;
+    GpuResources* resources = nullptr;
+    CameraRig* camera = nullptr;
+    DescriptorCache* descriptors = nullptr;
+    SamplerLibrary* samplers = nullptr;
 
     uint64_t  lastMilis = 0;
     TickList  tickList;

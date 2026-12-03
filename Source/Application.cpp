@@ -2,12 +2,22 @@
 #include "Application.h"
 #include "ModuleInput.h"
 #include "D3D12Module.h"
+#include "GpuResources.h"
+#include "CameraRig.h"
+#include "DescriptorCache.h"
+#include "SamplerLibrary.h"
+#include "Scene.h"
 
 
 Application::Application(int argc, wchar_t** argv, void* hWnd)
 {
     modules.push_back(new ModuleInput((HWND)hWnd));
-    modules.push_back(new D3D12Module((HWND)hWnd));
+    modules.push_back(d3d12 = new D3D12Module((HWND)hWnd));
+    modules.push_back(resources = new GpuResources);
+    modules.push_back(camera = new CameraRig);
+    modules.push_back(descriptors = new DescriptorCache);
+    modules.push_back(samplers = new SamplerLibrary);
+    modules.push_back(new Scene);
 }
 
 Application::~Application()
