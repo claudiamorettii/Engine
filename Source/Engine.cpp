@@ -1,4 +1,4 @@
-// EngineDX.cpp : Defines the entry point for the application.
+// Engine.cpp : Defines the entry point for the application.
 //
 
 #include "Globals.h"
@@ -7,10 +7,12 @@
 #include "Engine.h"
 
 #include "Application.h"
+#include "D3D12Module.h"
 
 #include <shellapi.h>
 
-#include "dxgidebug.h"
+#include <dxgidebug.h>
+#include <cwchar>
 
 #include "Keyboard.h"
 #include "Mouse.h"
@@ -28,6 +30,10 @@ WCHAR szWindowClass[MAX_LOADSTRING];            // the main window class name
 
 Application* app = nullptr;
 
+// Test hook: when set via --auto-close-seconds=N, the window closes itself after N seconds.
+static UINT g_autoCloseMs = 0;
+static ULONGLONG g_autoCloseDeadline = 0;
+
 // Forward declarations of functions included in this code module:
 ATOM                MyRegisterClass(HINSTANCE hInstance);
 BOOL                InitInstance(HINSTANCE, int);
@@ -42,7 +48,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     UNREFERENCED_PARAMETER(hPrevInstance);
     UNREFERENCED_PARAMETER(lpCmdLine);
 
-    // TODO: Place code here.
+    for (int i = 1; i < __argc; ++i)
+    {
+        const wchar_t* arg = __wargv[i];
+        if (!arg)
+            continue;
+        if (wcscmp(arg, L"--auto-close-seconds") == 0 && i + 1 < __argc)
+            g_autoCloseMs = (UINT)wcstol(__wargv[++i], nullptr, 10) * 1000;
+        else if (wcsncmp(arg, L"--auto-close-seconds=", 21) == 0)
+            g_autoCloseMs = (UINT)wcstol(arg + 21, nullptr, 10) * 1000;
+    }
 
     // Initialize global strings
     LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
@@ -51,13 +66,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
     if (CoInitialize(nullptr) != S_OK)
     {
-        return FALSE;
+        return 1;
     }
 
     // Perform application initialization:
     if (!InitInstance (hInstance, nCmdShow))
     {
-        return FALSE;
+        return 1;
     }
 
     HACCEL hAccelTable = LoadAccelerators(hInstance, MAKEINTRESOURCE(IDC_ENGINEDX));
@@ -76,6 +91,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
     delete app;
 
+#if defined(_DEBUG)
+    ComPtr<IDXGIDebug> dxgiController;
+
+    if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgiController))))
+    {
+        dxgiController->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_ALL);
+    }
+#endif
 
     return (int) msg.wParam;
 }
@@ -96,10 +119,10 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
     wcex.cbClsExtra     = 0;
     wcex.cbWndExtra     = 0;
     wcex.hInstance      = hInstance;
-    wcex.hIcon          = LoadIcon(hInstance, NULL); 
+    wcex.hIcon          = LoadIcon(hInstance, NULL);
     wcex.hCursor        = LoadCursor(nullptr, IDC_ARROW);
     wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW+1);
-    wcex.lpszMenuName   = NULL; 
+    wcex.lpszMenuName   = NULL;
     wcex.lpszClassName  = szWindowClass;
     wcex.hIconSm        = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
 
@@ -110,11 +133,6 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
 //   FUNCTION: InitInstance(HINSTANCE, int)
 //
 //   PURPOSE: Saves instance handle and creates main window
-//
-//   COMMENTS:
-//
-//        In this function, we save the instance handle in a global variable and
-//        create and display the main program window.
 //
 BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 {
@@ -133,17 +151,22 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
    if(!app->init())
    {
        delete app;
+       app = nullptr;
 
        return FALSE;
    }
 
-   // Set the window to be the size of the monitor
+   if (g_autoCloseMs)
+       g_autoCloseDeadline = GetTickCount64() + g_autoCloseMs;
+
+   // Set the window to the size of the monitor. The resulting WM_SIZE resizes
+   // the swapchain to match so the projection aspect ratio stays correct.
    MONITORINFO monitor = {};
    monitor.cbSize = sizeof(monitor);
    GetMonitorInfo(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST), &monitor);
    RECT rect = monitor.rcMonitor;
-   SetWindowPos(hWnd, nullptr, static_cast<int>(rect.left), static_cast<int>(rect.top), static_cast<int>(rect.left + rect.right), static_cast<int>(rect.top + rect.bottom), SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-   SetWindowPos(hWnd, nullptr, static_cast<int>(rect.left), static_cast<int>(rect.top), static_cast<int>(rect.left + rect.right), static_cast<int>(rect.top + rect.bottom), 0);
+   SetWindowPos(hWnd, nullptr, static_cast<int>(rect.left), static_cast<int>(rect.top), static_cast<int>(rect.right - rect.left), static_cast<int>(rect.bottom - rect.top), SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+   SetWindowPos(hWnd, nullptr, static_cast<int>(rect.left), static_cast<int>(rect.top), static_cast<int>(rect.right - rect.left), static_cast<int>(rect.bottom - rect.top), 0);
 
    ShowWindow(hWnd, nCmdShow);
    UpdateWindow(hWnd);
@@ -155,11 +178,6 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 //  FUNCTION: WndProc(HWND, UINT, WPARAM, LPARAM)
 //
 //  PURPOSE: Processes messages for the main window.
-//
-//  WM_COMMAND  - process the application menu
-//  WM_PAINT    - Paint the main window
-//  WM_DESTROY  - post a quit message and return
-//
 //
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
@@ -206,6 +224,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         break;
     case WM_PAINT:
         {
+            if (g_autoCloseDeadline && GetTickCount64() >= g_autoCloseDeadline)
+                PostQuitMessage(0);
             app->update();
         }
         break;
@@ -213,11 +233,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         PostQuitMessage(0);
         break;
     case WM_SIZE:
-        if (wParam == SIZE_MINIMIZED) {
-            app->setPaused(true);
-        }
-        else {
-            app->setPaused(false);
+        if (app)
+        {
+            if (wParam == SIZE_MINIMIZED)
+                app->setPaused(true);
+            else
+            {
+                app->setPaused(false);
+                app->getD3D12()->resize();
+            }
         }
         break;
     case WM_SYSKEYDOWN:
