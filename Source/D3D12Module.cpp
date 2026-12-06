@@ -2,7 +2,6 @@
 #include "D3D12Module.h"
 
 
-#include "d3d12.h"
 #include <d3d12.h>
 
 bool D3D12Module::init()
@@ -49,8 +48,12 @@ bool D3D12Module::init()
     //ComPtr<IDXGIAdapter4> adapter;
     //ComPtr<ID3D12Device5> device;
 
+
+
+    HRESULT hr = S_OK;
     factory->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&adapter));
-    D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&device));
+    hr = D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&device));
+
 
 
 
@@ -103,11 +106,14 @@ bool D3D12Module::init()
     scDesc.AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED;
 
     ComPtr<IDXGISwapChain1> tempSwapChain;
-    HRESULT hr = factory->CreateSwapChainForHwnd(
+    hr = factory->CreateSwapChainForHwnd(
         commandQueue.Get(), hWnd, &scDesc, nullptr, nullptr, &tempSwapChain);
     if (FAILED(hr)) return false;
 
+    //covert to swap chain
     tempSwapChain.As(&swapChain);
+
+    //get current frame index
     frameIndex = swapChain->GetCurrentBackBufferIndex();
 
     return true;
