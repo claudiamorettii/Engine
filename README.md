@@ -10,6 +10,7 @@ GitHub repository: (https://github.com/claudiamorettii/Engine)
 
 ### Camera Controls
 - **Right Mouse Button + WASD:** Move the camera and look around.
+- **Right Mouse Button + QE:** Move the camera up and down.
 - **Mouse Wheel:** Zoom in and out.
 - **Alt + Left Mouse Button:** Orbit around the object.
 - **F:** Focus the camera on the geometry.
