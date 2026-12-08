@@ -1,4 +1,4 @@
-# Engine Name
+# Engine Claudia
 
 ## Description
 
@@ -22,7 +22,7 @@ The ImGui window provides the following options:
 - Show or hide the grid and coordinate axes.
 - Change texture filtering and addressing modes.
 
-### LICENSE
+## LICENSE
 
 MIT License
 
