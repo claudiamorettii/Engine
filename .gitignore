@@ -361,3 +361,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Required 3rd-party link/runtime binaries (not build output)
+!Source/3rdParty/WinPixEventRunTime/bin/
+!Source/3rdParty/WinPixEventRunTime/bin/**
+# ImGui runtime state
+imgui.ini
